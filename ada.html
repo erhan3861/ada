@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oyun Adası - Gelişmiş</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #87CEEB;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            pointer-events: none;
+            z-index: 10;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 2rem;
+        }
+
+        p {
+            font-size: 1.2rem;
+        }
+
+        #blocker {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            z-index: 20;
+        }
+
+        #instructions {
+            font-size: 36px;
+            cursor: pointer;
+            text-align: center;
+            padding: 20px;
+            border: 2px solid #fff;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 15px;
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        #interaction-text {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #FFFF00;
+            font-size: 24px;
+            font-weight: bold;
+            display: none;
+            text-shadow: 0 0 10px #000;
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 20px;
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div id="ui-layer">
+        <h1>OYUN ADASI</h1>
+        <p>Karakterleri bul ve konuş! 🏝️</p>
+    </div>
+
+    <div id="blocker">
+        <div id="instructions">
+            <p style="font-size:48px">MACERAYA BAŞLA</p>
+            <p>Hareket: W, A, S, D</p>
+            <p>Zıpla: SPACE</p>
+            <p>Bakış: Mouse</p>
+            <p>Etkileşim: Yaklaş ve Tıkla</p>
+        </div>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="interaction-text">OYNA: [E]</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        // Game Data
+        const games = [
+            { id: 'ciftcilik_seti', name: 'Çiftçilik Seti', type: 'vehicle', color: 0x4caf50 },
+            { id: 'cizzz_devre', name: 'Cizzz Devre', type: 'tech', color: 0xffeb3b },
+            { id: 'clicker_oyunu', name: 'Clicker Oyunu', type: 'arcade', color: 0x2196f3 },
+            { id: 'fil_robot', name: 'Fil Robot', type: 'robot', color: 0x9c27b0 },
+            { id: 'gemi_oyunu', name: 'Gemi Oyunu', type: 'ship', color: 0x03a9f4 },
+            { id: 'gunes_ucak', name: 'Güneş Uçak', type: 'plane', color: 0xff9800 },
+            { id: 'hidrolik_kepce', name: 'Hidrolik Kepçe', type: 'vehicle', color: 0xff5722 },
+            { id: 'iha_maketi', name: 'İHA Maketi', type: 'plane', color: 0x607d8b },
+            { id: 'labirent_makinesi', name: 'Labirent Makinesi', type: 'puzzle', color: 0x795548 },
+            { id: 'ledli_alarm', name: 'Ledli Alarm', type: 'tech', color: 0xf44336 },
+            { id: 'ledli_gemi', name: 'Ledli Gemi', type: 'ship', color: 0x00bcd4 },
+            { id: 'magic_window', name: 'Sihirli Pencere', type: 'puzzle', color: 0x9c27b0 },
+            { id: 'mancinik_oyunu', name: 'Mancınık Oyunu', type: 'weapon', color: 0x8d6e63 },
+            { id: 'mekanik_girgir', name: 'Mekanik Gırgır', type: 'vehicle', color: 0x009688 },
+            { id: 'misket_robot', name: 'Misket Robot', type: 'robot', color: 0x3f51b5 },
+            { id: 'ok_oyunu', name: 'Ok Oyunu', type: 'weapon', color: 0x8bc34a },
+            { id: 'rpg', name: 'RPG Oyunu', type: 'character', color: 0xe91e63 },
+            { id: 'sepetli_robot', name: 'Sepetli Robot', type: 'robot', color: 0xffc107 },
+            { id: 'tank2', name: 'Tank Savaşı', type: 'tank', color: 0x4caf50 },
+            { id: 'tank_oyunu', name: 'Tank Oyunu', type: 'tank', color: 0x8bc34a },
+            { id: 'telgraf_modeli', name: 'Telgraf Modeli', type: 'tech', color: 0x607d8b },
+            { id: 'tren_oyunu', name: 'Tren Oyunu', type: 'vehicle', color: 0xff5722 },
+            { id: 'uzay2', name: 'Uzay Savaşı 2', type: 'plane', color: 0x3f51b5 },
+            { id: 'uzay_oyunu', name: 'Uzay Oyunu', type: 'plane', color: 0x2196f3 },
+            { id: 'uçak_oyunu', name: 'Uçak Oyunu', type: 'plane', color: 0x03a9f4 },
+            { id: 'yuruyen_robot', name: 'Yürüyen Robot', type: 'robot', color: 0x9c27b0 }
+        ];
+
+        let camera, scene, renderer, controls;
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false, canJump = false;
+        let prevTime = performance.now();
+        const velocity = new THREE.Vector3();
+        const direction = new THREE.Vector3();
+        const characters = [];
+        const birds = [];
+        let water;
+
+        init();
+        animate();
+
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 20, 150);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.y = 2;
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+            dirLight.position.set(50, 100, 50);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.left = -100;
+            dirLight.shadow.camera.right = 100;
+            dirLight.shadow.camera.top = 100;
+            dirLight.shadow.camera.bottom = -100;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            scene.add(dirLight);
+
+            // Controls
+            controls = new PointerLockControls(camera, document.body);
+            const blocker = document.getElementById('blocker');
+            const instructions = document.getElementById('instructions');
+
+            instructions.addEventListener('click', () => controls.lock());
+            controls.addEventListener('lock', () => {
+                instructions.style.display = 'none';
+                blocker.style.display = 'none';
+            });
+            controls.addEventListener('unlock', () => {
+                blocker.style.display = 'flex';
+                instructions.style.display = '';
+            });
+            scene.add(controls.getObject());
+
+            // Input
+            const onKeyDown = (event) => {
+                switch (event.code) {
+                    case 'ArrowUp': case 'KeyW': moveForward = true; break;
+                    case 'ArrowLeft': case 'KeyA': moveLeft = true; break;
+                    case 'ArrowDown': case 'KeyS': moveBackward = true; break;
+                    case 'ArrowRight': case 'KeyD': moveRight = true; break;
+                    case 'Space': if (canJump) { velocity.y += 20; canJump = false; } break;
+                }
+            };
+            const onKeyUp = (event) => {
+                switch (event.code) {
+                    case 'ArrowUp': case 'KeyW': moveForward = false; break;
+                    case 'ArrowLeft': case 'KeyA': moveLeft = false; break;
+                    case 'ArrowDown': case 'KeyS': moveBackward = false; break;
+                    case 'ArrowRight': case 'KeyD': moveRight = false; break;
+                }
+            };
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            document.addEventListener('click', onClick);
+
+            // --- Environment ---
+
+            // Island Terrain
+            const islandRadius = 80;
+            const groundGeo = new THREE.CircleGeometry(islandRadius, 128);
+            groundGeo.rotateX(-Math.PI / 2);
+            // Add noise to terrain
+            const posAttribute = groundGeo.attributes.position;
+            for (let i = 0; i < posAttribute.count; i++) {
+                const x = posAttribute.getX(i);
+                const z = posAttribute.getZ(i);
+                const dist = Math.sqrt(x * x + z * z);
+                let y = Math.random() * 0.5;
+                if (dist > islandRadius - 10) y -= (dist - (islandRadius - 10)) * 0.5; // Slope down at edges
+                posAttribute.setY(i, y);
+            }
+            groundGeo.computeVertexNormals();
+
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x55aa55, roughness: 0.8 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Sand Ring
+            const sandGeo = new THREE.RingGeometry(islandRadius - 5, islandRadius + 15, 128);
+            sandGeo.rotateX(-Math.PI / 2);
+            const sandMat = new THREE.MeshStandardMaterial({ color: 0xEEDD82, roughness: 1 });
+            const sand = new THREE.Mesh(sandGeo, sandMat);
+            sand.position.y = -0.5;
+            sand.receiveShadow = true;
+            scene.add(sand);
+
+            // Water
+            const waterGeo = new THREE.PlaneGeometry(1000, 1000, 64, 64);
+            waterGeo.rotateX(-Math.PI / 2);
+            const waterMat = new THREE.MeshStandardMaterial({
+                color: 0x0077be,
+                transparent: true,
+                opacity: 0.8,
+                roughness: 0.1,
+                metalness: 0.5
+            });
+            water = new THREE.Mesh(waterGeo, waterMat);
+            water.position.y = -2;
+            scene.add(water);
+
+            // Trees
+            for (let i = 0; i < 50; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * (islandRadius - 15);
+                const x = Math.cos(angle) * dist;
+                const z = Math.sin(angle) * dist;
+
+                const scale = 0.8 + Math.random() * 0.4;
+                const tree = createTree();
+                tree.position.set(x, 0, z);
+                tree.scale.set(scale, scale, scale);
+                scene.add(tree);
+            }
+
+            // Rocks
+            for (let i = 0; i < 20; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = islandRadius - 5 + Math.random() * 10; // On the beach
+                const x = Math.cos(angle) * dist;
+                const z = Math.sin(angle) * dist;
+
+                const rockGeo = new THREE.DodecahedronGeometry(1 + Math.random(), 0);
+                const rockMat = new THREE.MeshStandardMaterial({ color: 0x888888 });
+                const rock = new THREE.Mesh(rockGeo, rockMat);
+                rock.position.set(x, -0.5, z);
+                rock.rotation.set(Math.random(), Math.random(), Math.random());
+                scene.add(rock);
+            }
+
+            // Birds
+            for (let i = 0; i < 30; i++) {
+                const bird = createBird();
+                bird.position.set(
+                    (Math.random() - 0.5) * 200,
+                    20 + Math.random() * 30,
+                    (Math.random() - 0.5) * 200
+                );
+                bird.userData = {
+                    velocity: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize().multiplyScalar(0.2),
+                    phase: Math.random() * Math.PI * 2
+                };
+                scene.add(bird);
+                birds.push(bird);
+            }
+
+            // Characters (Games)
+            games.forEach((game, index) => {
+                const angle = (index / games.length) * Math.PI * 2;
+                const dist = islandRadius * 0.65;
+                const x = Math.cos(angle) * dist;
+                const z = Math.sin(angle) * dist;
+
+                const model = createModelByType(game.type, game.color);
+                model.position.set(x, 0, z);
+                model.lookAt(0, 0, 0);
+
+                // Add label
+                const label = createLabel(game.name);
+                label.position.y = 4;
+                model.add(label);
+
+                model.userData = { id: game.id, name: game.name, originalY: 0 };
+                scene.add(model);
+                characters.push(model);
+            });
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            document.body.appendChild(renderer.domElement);
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // --- Procedural Generation Functions ---
+
+        function createTree() {
+            const group = new THREE.Group();
+            const trunkGeo = new THREE.CylinderGeometry(0.4, 0.6, 2, 8);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 1;
+            trunk.castShadow = true;
+            group.add(trunk);
+
+            const leavesGeo = new THREE.ConeGeometry(2.5, 5, 8);
+            const leavesMat = new THREE.MeshStandardMaterial({ color: 0x228B22 });
+            const leaves = new THREE.Mesh(leavesGeo, leavesMat);
+            leaves.position.y = 3.5;
+            leaves.castShadow = true;
+            group.add(leaves);
+            return group;
+        }
+
+        function createBird() {
+            const group = new THREE.Group();
+            const bodyGeo = new THREE.ConeGeometry(0.2, 1, 4);
+            bodyGeo.rotateX(Math.PI / 2);
+            const bodyMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            group.add(body);
+
+            const wingGeo = new THREE.BoxGeometry(1.5, 0.1, 0.5);
+            const wing = new THREE.Mesh(wingGeo, bodyMat);
+            group.add(wing);
+            return group;
+        }
+
+        function createLabel(text) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillRect(0, 0, 256, 64);
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 24px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 128, 32);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const material = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(material);
+            sprite.scale.set(4, 1, 1);
+            return sprite;
+        }
+
+        function createModelByType(type, color) {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: color });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+
+            if (type === 'robot') {
+                // Robot Body
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.8), mat);
+                body.position.y = 1.5;
+                group.add(body);
+                // Head
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), mat);
+                head.position.y = 2.8;
+                group.add(head);
+                // Eyes
+                const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.1), darkMat);
+                eye1.position.set(0.2, 2.8, 0.4);
+                group.add(eye1);
+                const eye2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.1), darkMat);
+                eye2.position.set(-0.2, 2.8, 0.4);
+                group.add(eye2);
+                // Arms
+                const arm1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1, 0.3), mat);
+                arm1.position.set(0.8, 1.5, 0);
+                group.add(arm1);
+                const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1, 0.3), mat);
+                arm2.position.set(-0.8, 1.5, 0);
+                group.add(arm2);
+                // Legs
+                const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1, 0.3), darkMat);
+                leg1.position.set(0.3, 0.5, 0);
+                group.add(leg1);
+                const leg2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1, 0.3), darkMat);
+                leg2.position.set(-0.3, 0.5, 0);
+                group.add(leg2);
+
+            } else if (type === 'tank') {
+                // Tracks
+                const trackL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 2), darkMat);
+                trackL.position.set(0.8, 0.25, 0);
+                group.add(trackL);
+                const trackR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 2), darkMat);
+                trackR.position.set(-0.8, 0.25, 0);
+                group.add(trackR);
+                // Body
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 1.8), mat);
+                body.position.y = 0.6;
+                group.add(body);
+                // Turret
+                const turret = new THREE.Mesh(new THREE.BoxGeometry(1, 0.6, 1), mat);
+                turret.position.y = 1.3;
+                group.add(turret);
+                // Barrel
+                const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.5), darkMat);
+                barrel.rotation.x = Math.PI / 2;
+                barrel.position.set(0, 1.3, 1);
+                group.add(barrel);
+
+            } else if (type === 'plane') {
+                // Fuselage
+                const body = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3, 8), mat);
+                body.rotation.x = Math.PI / 2;
+                body.position.y = 2;
+                group.add(body);
+                // Wings
+                const wings = new THREE.Mesh(new THREE.BoxGeometry(3, 0.1, 0.8), mat);
+                wings.position.set(0, 2, 0.5);
+                group.add(wings);
+                // Tail
+                const tail = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 0.5), mat);
+                tail.position.set(0, 2, -1.2);
+                group.add(tail);
+                // Propeller
+                const prop = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.1), darkMat);
+                prop.position.set(0, 2, 1.5);
+                group.add(prop);
+
+            } else if (type === 'ship') {
+                // Hull
+                const hull = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 3), mat);
+                hull.position.y = 0.4;
+                // Make front pointy (simple approximation)
+                hull.scale.z = 1;
+                group.add(hull);
+                // Cabin
+                const cabin = new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 1), darkMat);
+                cabin.position.set(0, 1.2, -0.5);
+                group.add(cabin);
+                // Mast
+                const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2), darkMat);
+                mast.position.set(0, 2, 0.5);
+                group.add(mast);
+
+            } else {
+                // Generic / Puzzle / Tech
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.2, 16), darkMat);
+                base.position.y = 0.1;
+                group.add(base);
+
+                const shape = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), mat);
+                shape.position.y = 1.5;
+                group.add(shape);
+
+                // Orbiting rings
+                const ringGeo = new THREE.TorusGeometry(1.2, 0.05, 8, 32);
+                const ring1 = new THREE.Mesh(ringGeo, darkMat);
+                ring1.position.y = 1.5;
+                ring1.rotation.x = Math.PI / 2;
+                group.add(ring1);
+            }
+
+            // Shadow blob
+            const shadowGeo = new THREE.CircleGeometry(1.2, 32);
+            shadowGeo.rotateX(-Math.PI / 2);
+            const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3 });
+            const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+            shadow.position.y = 0.05;
+            group.add(shadow);
+
+            return group;
+        }
+
+        // --- Main Loop ---
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onClick() {
+            if (!controls.isLocked) return;
+
+            const playerPos = controls.getObject().position;
+            for (const char of characters) {
+                if (playerPos.distanceTo(char.position) < 6) {
+                    document.exitPointerLock();
+                    window.location.href = `./${char.userData.id}/index.html`;
+                    break;
+                }
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = performance.now();
+            const delta = (time - prevTime) / 1000;
+
+            // Player Movement
+            if (controls.isLocked) {
+                velocity.x -= velocity.x * 10.0 * delta;
+                velocity.z -= velocity.z * 10.0 * delta;
+                velocity.y -= 9.8 * 10.0 * delta;
+
+                direction.z = Number(moveForward) - Number(moveBackward);
+                direction.x = Number(moveRight) - Number(moveLeft);
+                direction.normalize();
+
+                if (moveForward || moveBackward) velocity.z -= direction.z * 100.0 * delta;
+                if (moveLeft || moveRight) velocity.x -= direction.x * 100.0 * delta;
+
+                controls.moveRight(-velocity.x * delta);
+                controls.moveForward(-velocity.z * delta);
+                controls.getObject().position.y += (velocity.y * delta);
+
+                if (controls.getObject().position.y < 2) {
+                    velocity.y = 0;
+                    controls.getObject().position.y = 2;
+                    canJump = true;
+                }
+            }
+
+            // Water Animation
+            const waterPos = water.geometry.attributes.position;
+            for (let i = 0; i < waterPos.count; i++) {
+                const x = waterPos.getX(i);
+                const z = waterPos.getZ(i);
+                waterPos.setZ(i, Math.sin(time * 0.001 + x * 0.1) * 0.5 + Math.cos(time * 0.001 + z * 0.1) * 0.5);
+            }
+            water.geometry.computeVertexNormals();
+            water.geometry.attributes.position.needsUpdate = true;
+
+            // Birds Animation
+            birds.forEach(bird => {
+                bird.position.add(bird.userData.velocity);
+                bird.children[1].rotation.z = Math.sin(time * 0.01 + bird.userData.phase) * 0.5; // Flap wings
+
+                // Wrap around
+                if (bird.position.x > 100) bird.position.x = -100;
+                if (bird.position.x < -100) bird.position.x = 100;
+                if (bird.position.z > 100) bird.position.z = -100;
+                if (bird.position.z < -100) bird.position.z = 100;
+            });
+
+            // Character Interaction & Animation
+            const playerPos = controls.getObject().position;
+            let nearbyChar = null;
+
+            characters.forEach(char => {
+                // Idle animation
+                char.position.y = Math.sin(time * 0.002 + char.position.x) * 0.1;
+
+                // Look at player if close
+                if (playerPos.distanceTo(char.position) < 15) {
+                    char.lookAt(playerPos.x, char.position.y, playerPos.z);
+                }
+
+                if (playerPos.distanceTo(char.position) < 6) {
+                    nearbyChar = char;
+                }
+            });
+
+            const interactionText = document.getElementById('interaction-text');
+            if (nearbyChar) {
+                interactionText.style.display = 'block';
+                interactionText.textContent = `OYNA: ${nearbyChar.userData.name} (Tıkla)`;
+            } else {
+                interactionText.style.display = 'none';
+            }
+
+            prevTime = time;
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+
+</html>
